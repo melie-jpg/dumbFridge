@@ -1,4 +1,3 @@
-import { AnimatedSplashOverlay } from "@/components/animated-icon";
 import AppTabs from "@/components/app-tabs";
 import { FridgeProvider } from "@/context/FridgeContext";
 import { DarkTheme, DefaultTheme, ThemeProvider } from "expo-router";
@@ -13,7 +12,6 @@ export default function TabLayout() {
     return (
         <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
             <FridgeProvider>
-                <AnimatedSplashOverlay />
                 <AppTabs />
             </FridgeProvider>
         </ThemeProvider>
