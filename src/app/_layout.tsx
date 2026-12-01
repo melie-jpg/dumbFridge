@@ -1,23 +1,21 @@
-import { Stack } from 'expo-router';
+import { AnimatedSplashOverlay } from "@/components/animated-icon";
+import AppTabs from "@/components/app-tabs";
+import { FridgeProvider } from "@/context/FridgeContext";
+import { DarkTheme, DefaultTheme, ThemeProvider } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
+import { useColorScheme } from "react-native";
 
-export default function RootLayout() {
-  return (
-    <Stack
-      screenOptions={{
-        headerStyle: { backgroundColor: '#4F8A5B' },
-        headerTintColor: '#fff',
-        headerTitleStyle: { fontWeight: '700' },
-        contentStyle: { backgroundColor: '#F8F9FA' },
-      }}
-    >
-      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-      <Stack.Screen
-        name="recipe/[id]"
-        options={{
-          title: 'Détail de la recette',
-          headerBackTitle: 'Recettes',
-        }}
-      />
-    </Stack>
-  );
+SplashScreen.preventAutoHideAsync();
+
+export default function TabLayout() {
+    const colorScheme = useColorScheme();
+
+    return (
+        <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
+            <FridgeProvider>
+                <AnimatedSplashOverlay />
+                <AppTabs />
+            </FridgeProvider>
+        </ThemeProvider>
+    );
 }
