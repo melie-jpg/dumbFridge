@@ -1,233 +1,323 @@
-import React from 'react';
-import { View, Text, ScrollView, StyleSheet, Pressable } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useEffect, useState } from "react";
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { extractIngredients, getMealById, splitInstructions } from "@/services/recipeApi";
+import { MealDetail } from "@/types/Recipe";
 
-const RECIPES: Record<string, { name: string; description: string; ingredients: string[]; steps: string[] }> = {
-  '1': {
-    name: 'Gâteau au chocolat',
-    description: 'Un délicieux gâteau fondant au chocolat, parfait pour toutes les occasions.',
-    ingredients: ['200g chocolat noir', '150g beurre', '3 œufs', '100g sucre', '50g farine'],
-    steps: [
-      'Préchauffer le four à 180°C.',
-      'Faire fondre le chocolat et le beurre au bain-marie.',
-      'Mélanger les œufs et le sucre jusqu\'à blanchiment.',
-      'Incorporer la farine tamisée.',
-      'Verser dans un moule et cuire 25 min.',
-    ],
-  },
-  '2': {
-    name: 'Pasta Carbonara',
-    description: 'La vraie recette romaine : sans crème fraîche, juste des œufs et du pecorino.',
-    ingredients: ['400g spaghetti', '200g guanciale', '4 jaunes d\'œuf', '100g pecorino', 'Poivre noir'],
-    steps: [
-      'Cuire les pâtes al dente dans de l\'eau salée.',
-      'Faire revenir le guanciale sans matière grasse.',
-      'Mélanger les jaunes avec le pecorino et du poivre.',
-      'Hors du feu, mélanger pâtes + guanciale + sauce.',
-      'Servir immédiatement.',
-    ],
-  },
-  '3': {
-    name: 'Salade César',
-    description: 'Une salade fraîche et croquante avec une sauce crémeuse maison.',
-    ingredients: ['1 laitue romaine', '100g parmesan', 'Croûtons', '2 filets anchois', 'Sauce César'],
-    steps: [
-      'Laver et essorer la laitue.',
-      'Préparer la sauce César avec anchois, ail et citron.',
-      'Toaster les croûtons à la poêle.',
-      'Mélanger tous les ingrédients.',
-      'Parsemer de parmesan râpé.',
-    ],
-  },
-};
-
+/**
+ * Écran détail d'une recette :
+ * Récupère l'id dans l'URL (/recipe/[id]), fetch les détails sur lookup.php?i=id
+ * puis affiche uniquement cette recette (image, infos, ingrédients et étapes).
+ */
 export default function RecipeDetail() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const router = useRouter();
-  const recipe = RECIPES[id as string];
+    // Récupère le paramètre dynamique "id" passé dans la route
+    const { id } = useLocalSearchParams<{ id: string }>();
+    const router = useRouter(); // Sert à revenir à l'écran précédent
 
-  if (!recipe) {
+    // Contient les détails complets de la recette récupérée depuis l'API
+    const [meal, setMeal] = useState<MealDetail | null>(null);
+    // Indique si la requête API est en cours
+    const [loading, setLoading] = useState<boolean>(true);
+    // Message d'erreur si le fetch échoue ou si la recette n'existe pas
+    const [error, setError] = useState<string | null>(null);
+
+    /**
+     * Charge les détails de la recette à chaque changement de "id".
+     */
+    useEffect(() => {
+        // Variable pour ignorer la réponse si l'utilisateur quitte la page avant la fin du fetch
+        let isMounted = true;
+
+        const loadMeal = async () => {
+            if (!id) {
+                setError("Identifiant de recette manquant.");
+                setLoading(false);
+                return;
+            }
+
+            setLoading(true); // Active l'indicateur de chargement
+            setError(null); // Réinitialise l'erreur précédente
+
+            try {
+                const data = await getMealById(id); // Fetch sur lookup.php?i=<id>
+                if (!isMounted) return; // Stoppe si le composant est déjà démonté
+
+                if (!data) {
+                    setError("Recette introuvable."); // Cas où meals vaut null
+                } else {
+                    setMeal(data); // Enregistre la recette pour l'affichage
+                }
+            } catch {
+                if (isMounted) {
+                    setError("Erreur lors du chargement de la recette.");
+                }
+            } finally {
+                if (isMounted) {
+                    setLoading(false); // Coupe le chargement
+                }
+            }
+        };
+
+        loadMeal();
+
+        // Fonction de nettoyage appelée au démontage du composant
+        return () => {
+            isMounted = false;
+        };
+    }, [id]);
+
+    // Affiche un spinner pendant le chargement de la recette
+    if (loading) {
+        return (
+            <View style={styles.centerContainer}>
+                <ActivityIndicator size="large" color="#4F8A5B" />
+                <Text style={styles.loadingText}>Chargement de la recette...</Text>
+            </View>
+        );
+    }
+
+    // Affiche un message d'erreur et un bouton retour si la recette est introuvable
+    if (error || !meal) {
+        return (
+            <View style={styles.centerContainer}>
+                <Text style={styles.errorEmoji}>🤷</Text>
+                <Text style={styles.errorText}>{error ?? "Recette introuvable"}</Text>
+                <Pressable style={styles.backButton} onPress={() => router.back()}>
+                    <Text style={styles.backButtonText}>← Retour</Text>
+                </Pressable>
+            </View>
+        );
+    }
+
+    // Prépare la liste des ingrédients et la liste des étapes pour le rendu
+    const ingredients = extractIngredients(meal);
+    const steps = splitInstructions(meal.strInstructions);
+
     return (
-      <View style={styles.errorContainer}>
-        {/* Errors */}
-        <Text style={styles.errorEmoji}>🤷</Text>
-        <Text style={styles.errorText}>Recette introuvable</Text>
-        <Pressable style={styles.backButton} onPress={() => router.back()}>
-          <Text style={styles.backButtonText}>{"<-- Retour"}</Text>
-        </Pressable>
-      </View>
+        <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+            {/* Bouton pour revenir à la liste des recettes */}
+            <Pressable style={styles.topBackButton} onPress={() => router.back()}>
+                <Text style={styles.topBackText}>← Retour</Text>
+            </Pressable>
+
+            {/* Carte d'en-tête avec photo, titre, catégorie et origine */}
+            <View style={styles.header}>
+                <Image source={{ uri: meal.strMealThumb }} style={styles.heroImage} />
+                <Text style={styles.title}>{meal.strMeal}</Text>
+                <View style={styles.tagsRow}>
+                    <View style={styles.tag}>
+                        <Text style={styles.tagText}>{meal.strCategory}</Text>
+                    </View>
+                    <View style={styles.tag}>
+                        <Text style={styles.tagText}>{meal.strArea}</Text>
+                    </View>
+                </View>
+            </View>
+
+            {/* Section Ingrédients */}
+            <View style={styles.section}>
+                <Text style={styles.sectionTitle}>Ingrédients ({ingredients.length})</Text>
+                <View style={styles.card}>
+                    {ingredients.map((item, index) => (
+                        <View
+                            key={`${item.name}-${index}`}
+                            style={[styles.listItem, index < ingredients.length - 1 && styles.listItemBorder]}
+                        >
+                            <Text style={styles.bullet}>•</Text>
+                            <Text style={styles.listText}>
+                                {item.measure ? `${item.measure} ` : ""}
+                                {item.name}
+                            </Text>
+                        </View>
+                    ))}
+                </View>
+            </View>
+
+            {/* Section Étapes de préparation */}
+            <View style={styles.section}>
+                <Text style={styles.sectionTitle}>Préparation</Text>
+                {steps.map((step, index) => (
+                    <View key={index} style={styles.stepRow}>
+                        <View style={styles.stepNumber}>
+                            <Text style={styles.stepNumberText}>{index + 1}</Text>
+                        </View>
+                        <Text style={styles.stepText}>{step}</Text>
+                    </View>
+                ))}
+            </View>
+        </ScrollView>
     );
-  }
-
-  return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      {/* Header */}
-      <View style={styles.header}>
-        <Text style={styles.title}>{recipe.name}</Text>
-        <Text style={styles.description}>{recipe.description}</Text>
-      </View>
-
-      {/* Ingredients */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Ingrédients</Text>
-        <View style={styles.card}>
-          {recipe.ingredients.map((ingredient, i) => (
-            <View key={i} style={[styles.listItem, i < recipe.ingredients.length - 1 && styles.listItemBorder]}>
-              <Text style={styles.bullet}>•</Text>
-              <Text style={styles.listText}>{ingredient}</Text>
-            </View>
-          ))}
-        </View>
-      </View>
-
-      {/* Steps */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Préparation</Text>
-        {recipe.steps.map((step, i) => (
-          <View key={i} style={styles.stepRow}>
-            <View style={styles.stepNumber}>
-              <Text style={styles.stepNumberText}>{i + 1}</Text>
-            </View>
-            <Text style={styles.stepText}>{step}</Text>
-          </View>
-        ))}
-      </View>
-    </ScrollView>
-  );
 }
 
+// Styles de la page détail
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F8F9FA',
-  },
-  content: {
-    padding: 20,
-    paddingBottom: 40,
-  },
-  header: {
-    backgroundColor: '#fff',
-    borderRadius: 16,
-    padding: 20,
-    marginBottom: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  title: {
-    fontSize: 26,
-    fontWeight: '800',
-    color: '#1A1A2E',
-    marginBottom: 8,
-  },
-  description: {
-    fontSize: 15,
-    color: '#6B7280',
-    lineHeight: 22,
-  },
-  section: {
-    marginBottom: 20,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#1A1A2E',
-    marginBottom: 12,
-  },
-  card: {
-    backgroundColor: '#fff',
-    borderRadius: 16,
-    paddingVertical: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  listItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  listItemBorder: {
-    borderBottomWidth: 1,
-    borderBottomColor: '#F3F4F6',
-  },
-  bullet: {
-    fontSize: 18,
-    color: '#4F8A5B',
-    marginRight: 10,
-    fontWeight: '700',
-  },
-  listText: {
-    fontSize: 15,
-    color: '#374151',
-    flex: 1,
-  },
-  stepRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 14,
-    marginBottom: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  stepNumber: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#4F8A5B',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-    flexShrink: 0,
-  },
-  stepNumberText: {
-    color: '#fff',
-    fontWeight: '700',
-    fontSize: 15,
-  },
-  stepText: {
-    fontSize: 15,
-    color: '#374151',
-    flex: 1,
-    lineHeight: 22,
-    paddingTop: 4,
-  },
-  errorContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#F8F9FA',
-    padding: 20,
-  },
-  errorEmoji: {
-    fontSize: 60,
-    marginBottom: 16,
-  },
-  errorText: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#374151',
-    marginBottom: 24,
-  },
-  backButton: {
-    backgroundColor: '#4F8A5B',
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 12,
-  },
-  backButtonText: {
-    color: '#fff',
-    fontWeight: '700',
-    fontSize: 16,
-  },
+    container: {
+        flex: 1,
+        backgroundColor: "#F8F9FA",
+    },
+    content: {
+        padding: 20,
+        paddingBottom: 40,
+    },
+    topBackButton: {
+        alignSelf: "flex-start",
+        backgroundColor: "#E5E7EB",
+        paddingHorizontal: 14,
+        paddingVertical: 8,
+        borderRadius: 10,
+        marginBottom: 14,
+    },
+    topBackText: {
+        fontSize: 14,
+        fontWeight: "600",
+        color: "#1A1A2E",
+    },
+    header: {
+        backgroundColor: "#fff",
+        borderRadius: 16,
+        padding: 16,
+        marginBottom: 20,
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.08,
+        shadowRadius: 8,
+        elevation: 3,
+    },
+    heroImage: {
+        width: "100%",
+        height: 220,
+        borderRadius: 12,
+        backgroundColor: "#F3F4F6",
+        marginBottom: 14,
+    },
+    title: {
+        fontSize: 24,
+        fontWeight: "800",
+        color: "#1A1A2E",
+        marginBottom: 10,
+    },
+    tagsRow: {
+        flexDirection: "row",
+        gap: 8,
+    },
+    tag: {
+        backgroundColor: "#4F8A5B20",
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+        borderRadius: 8,
+    },
+    tagText: {
+        fontSize: 13,
+        fontWeight: "600",
+        color: "#4F8A5B",
+    },
+    section: {
+        marginBottom: 20,
+    },
+    sectionTitle: {
+        fontSize: 18,
+        fontWeight: "700",
+        color: "#1A1A2E",
+        marginBottom: 12,
+    },
+    card: {
+        backgroundColor: "#fff",
+        borderRadius: 16,
+        paddingVertical: 4,
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.08,
+        shadowRadius: 8,
+        elevation: 3,
+    },
+    listItem: {
+        flexDirection: "row",
+        alignItems: "center",
+        paddingHorizontal: 16,
+        paddingVertical: 12,
+    },
+    listItemBorder: {
+        borderBottomWidth: 1,
+        borderBottomColor: "#F3F4F6",
+    },
+    bullet: {
+        fontSize: 18,
+        color: "#4F8A5B",
+        marginRight: 10,
+        fontWeight: "700",
+    },
+    listText: {
+        fontSize: 15,
+        color: "#374151",
+        flex: 1,
+    },
+    stepRow: {
+        flexDirection: "row",
+        alignItems: "flex-start",
+        backgroundColor: "#fff",
+        borderRadius: 12,
+        padding: 14,
+        marginBottom: 10,
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.05,
+        shadowRadius: 4,
+        elevation: 2,
+    },
+    stepNumber: {
+        width: 32,
+        height: 32,
+        borderRadius: 16,
+        backgroundColor: "#4F8A5B",
+        alignItems: "center",
+        justifyContent: "center",
+        marginRight: 12,
+        flexShrink: 0,
+    },
+    stepNumberText: {
+        color: "#fff",
+        fontWeight: "700",
+        fontSize: 15,
+    },
+    stepText: {
+        fontSize: 15,
+        color: "#374151",
+        flex: 1,
+        lineHeight: 22,
+        paddingTop: 4,
+    },
+    centerContainer: {
+        flex: 1,
+        justifyContent: "center",
+        alignItems: "center",
+        backgroundColor: "#F8F9FA",
+        padding: 20,
+    },
+    loadingText: {
+        marginTop: 12,
+        fontSize: 15,
+        color: "#6B7280",
+    },
+    errorEmoji: {
+        fontSize: 60,
+        marginBottom: 16,
+    },
+    errorText: {
+        fontSize: 18,
+        fontWeight: "700",
+        color: "#374151",
+        textAlign: "center",
+        marginBottom: 24,
+    },
+    backButton: {
+        backgroundColor: "#4F8A5B",
+        paddingHorizontal: 24,
+        paddingVertical: 12,
+        borderRadius: 12,
+    },
+    backButtonText: {
+        color: "#fff",
+        fontWeight: "700",
+        fontSize: 16,
+    },
 });
