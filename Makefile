@@ -18,6 +18,7 @@ install:
 
 typecheck:
 	@echo "==> Vérification TypeScript..."
+	@[ -f expo-env.d.ts ] || printf '/// <reference types="expo/types" />\n' > expo-env.d.ts
 	npx tsc --noEmit
 
 lint:
