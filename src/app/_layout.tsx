@@ -15,6 +15,18 @@ export default function RootLayout() {
                     {/* Groupe d'onglets principaux */}
                     <Stack.Screen name="(tabs)" />
 
+                    {/* Page des recettes suggérées selon le contenu du frigo */}
+                    <Stack.Screen
+                        name="fridgeRecipes"
+                        options={{
+                            headerShown: true,
+                            title: "Recettes du frigo",
+                            headerStyle: { backgroundColor: "#4F8A5B" },
+                            headerTintColor: "#fff",
+                            headerTitleStyle: { fontWeight: "700", fontSize: 18 },
+                        }}
+                    />
+
                     {/* Page détail d'une recette, affichée par-dessus les onglets */}
                     <Stack.Screen
                         name="recipe/[id]"

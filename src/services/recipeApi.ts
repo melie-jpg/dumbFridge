@@ -1,4 +1,4 @@
-import { MealCategory, MealDetail, MealIngredient, MealSummary } from "../types/Recipe";
+import { FridgeMealMatch, MealCategory, MealDetail, MealIngredient, MealSummary } from "../types/Recipe";
 
 // URL de base de l'API publique TheMealDB (clé de test "1")
 const API_URL = "https://www.themealdb.com/api/json/v1/1";
@@ -40,6 +40,69 @@ export async function getMealsByCategory(category: string): Promise<MealSummary[
     const data = await fetchJson<{ meals: MealSummary[] | null }>(`filter.php?c=${encodedCategory}`);
     // Retourne un tableau vide si aucune recette n'est trouvée
     return data.meals ?? [];
+}
+
+/**
+ * Récupère toutes les recettes contenant un ingrédient donné via filter.php?i=<ingredient>.
+ */
+export async function getMealsByIngredient(ingredientName: string): Promise<MealSummary[]> {
+    // Encode le nom de l'ingrédient pour sécuriser l'URL
+    const encodedIngredient = encodeURIComponent(ingredientName.trim());
+    // Appelle l'endpoint de filtrage par ingrédient
+    const data = await fetchJson<{ meals: MealSummary[] | null }>(`filter.php?i=${encodedIngredient}`);
+    // Retourne un tableau vide si aucune recette ne correspond
+    return data.meals ?? [];
+}
+
+/**
+ * Cherche des recettes pour une liste d'ingrédients du frigo (un appel par ingrédient)
+ * puis trie les recettes : celles avec le plus d'ingrédients possédés en premier,
+ * et celles avec un seul ingrédient possédé en bas.
+ */
+export async function getMealsByFridgeIngredients(ingredientNames: string[]): Promise<FridgeMealMatch[]> {
+    // Nettoie et supprime les doublons éventuels dans les noms d'ingrédients
+    const uniqueIngredients = Array.from(
+        new Set(ingredientNames.map((name) => name.trim()).filter((name) => name.length > 0))
+    );
+
+    // S'il n'y a aucun ingrédient dans le frigo, on ne fait aucun fetch et on renvoie vide
+    if (uniqueIngredients.length === 0) {
+        return [];
+    }
+
+    // Lance les recherches en parallèle pour chaque ingrédient du frigo
+    const resultsPerIngredient = await Promise.all(
+        uniqueIngredients.map(async (ingredient) => ({
+            ingredient,
+            meals: await getMealsByIngredient(ingredient),
+        }))
+    );
+
+    // Regroupe les recettes par idMeal pour compter combien d'ingrédients du frigo chacune utilise
+    const mealMap = new Map<string, FridgeMealMatch>();
+
+    for (const { ingredient, meals } of resultsPerIngredient) {
+        for (const meal of meals) {
+            const existing = mealMap.get(meal.idMeal);
+            if (existing) {
+                // La recette a déjà été trouvée via un autre ingrédient : on incrémente son score
+                existing.matchedIngredients.push(ingredient);
+                existing.matchCount = existing.matchedIngredients.length;
+            } else {
+                // Première fois qu'on voit cette recette : on l'initialise avec 1 ingrédient trouvé
+                mealMap.set(meal.idMeal, {
+                    ...meal,
+                    matchedIngredients: [ingredient],
+                    matchCount: 1,
+                });
+            }
+        }
+    }
+
+    // Trie décroissant sur matchCount (plus d'ingrédients en haut, 1 seul en bas), puis alphabétique
+    return Array.from(mealMap.values()).sort(
+        (a, b) => b.matchCount - a.matchCount || a.strMeal.localeCompare(b.strMeal)
+    );
 }
 
 /**

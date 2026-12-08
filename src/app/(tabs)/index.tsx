@@ -41,7 +41,7 @@ export default function HomeScreen() {
                     <MaterialCommunityIcons name="chevron-right" size={26} color="#397D54" />
                 </Pressable>
 
-                <Pressable style={styles.recipeButton} onPress={() => router.push("/recipeList")}>
+                <Pressable style={styles.recipeButton} onPress={() => router.push("/fridgeRecipes")}>
                     <MaterialCommunityIcons name="chef-hat" size={30} color="#FFFFFF" />
 
                     <View style={styles.buttonContent}>

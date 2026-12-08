@@ -28,6 +28,12 @@ export type MealIngredient = {
     measure: string; // Quantité associée (ex: "200g")
 };
 
+// Représente une recette trouvée à partir du frigo, enrichie du nombre d'ingrédients correspondants
+export type FridgeMealMatch = MealSummary & {
+    matchedIngredients: string[]; // Noms des ingrédients du frigo présents dans cette recette
+    matchCount: number; // Nombre total d'ingrédients du frigo présents dans cette recette
+};
+
 // Représente le détail complet d'une recette renvoyé par lookup.php?i=...
 export type MealDetail = {
     idMeal: string; // Identifiant unique de la recette
