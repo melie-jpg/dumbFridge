@@ -42,41 +42,59 @@ const normalizeName = (name: string) =>
         .normalize("NFD")
         .replace(/[\u0300-\u036f]/g, "");
 
+// Une cup est convertie avec l'équivalence métrique choisie : 250 ml.
+const METRIC_UNIT_CONVERSIONS: Record<
+    string,
+    { unit: "g" | "ml"; factor: number }
+> = {
+    g: { unit: "g", factor: 1 },
+    gram: { unit: "g", factor: 1 },
+    grams: { unit: "g", factor: 1 },
+    kg: { unit: "g", factor: 1000 },
+    kilogram: { unit: "g", factor: 1000 },
+    kilograms: { unit: "g", factor: 1000 },
+    mg: { unit: "g", factor: 0.001 },
+    milligram: { unit: "g", factor: 0.001 },
+    milligrams: { unit: "g", factor: 0.001 },
+    oz: { unit: "g", factor: 28.349523125 },
+    ounce: { unit: "g", factor: 28.349523125 },
+    ounces: { unit: "g", factor: 28.349523125 },
+    lb: { unit: "g", factor: 453.59237 },
+    lbs: { unit: "g", factor: 453.59237 },
+    pound: { unit: "g", factor: 453.59237 },
+    pounds: { unit: "g", factor: 453.59237 },
+    ml: { unit: "ml", factor: 1 },
+    milliliter: { unit: "ml", factor: 1 },
+    milliliters: { unit: "ml", factor: 1 },
+    millilitre: { unit: "ml", factor: 1 },
+    millilitres: { unit: "ml", factor: 1 },
+    l: { unit: "ml", factor: 1000 },
+    liter: { unit: "ml", factor: 1000 },
+    liters: { unit: "ml", factor: 1000 },
+    litre: { unit: "ml", factor: 1000 },
+    litres: { unit: "ml", factor: 1000 },
+    cl: { unit: "ml", factor: 10 },
+    dl: { unit: "ml", factor: 100 },
+    tsp: { unit: "ml", factor: 5 },
+    teaspoon: { unit: "ml", factor: 5 },
+    teaspoons: { unit: "ml", factor: 5 },
+    tbsp: { unit: "ml", factor: 15 },
+    tablespoon: { unit: "ml", factor: 15 },
+    tablespoons: { unit: "ml", factor: 15 },
+    cup: { unit: "ml", factor: 250 },
+    cups: { unit: "ml", factor: 250 },
+    "fl oz": { unit: "ml", factor: 29.5735295625 },
+    "fluid ounce": { unit: "ml", factor: 29.5735295625 },
+    "fluid ounces": { unit: "ml", factor: 29.5735295625 },
+    pint: { unit: "ml", factor: 473.176473 },
+    pints: { unit: "ml", factor: 473.176473 },
+    quart: { unit: "ml", factor: 946.352946 },
+    quarts: { unit: "ml", factor: 946.352946 },
+    gallon: { unit: "ml", factor: 3785.411784 },
+    gallons: { unit: "ml", factor: 3785.411784 },
+};
+
 const UNIT_ALIASES: Record<string, string> = {
-    g: "g",
-    gram: "g",
-    grams: "g",
-    kg: "kg",
-    kilogram: "kg",
-    kilograms: "kg",
-    mg: "mg",
-    milligram: "mg",
-    milligrams: "mg",
-    ml: "ml",
-    milliliter: "ml",
-    milliliters: "ml",
-    millilitre: "ml",
-    millilitres: "ml",
-    l: "l",
-    liter: "l",
-    liters: "l",
-    litre: "l",
-    litres: "l",
-    tsp: "tsp",
-    teaspoon: "tsp",
-    teaspoons: "tsp",
-    tbsp: "tbsp",
-    tablespoon: "tbsp",
-    tablespoons: "tbsp",
-    cup: "cup",
-    cups: "cup",
-    oz: "oz",
-    ounce: "oz",
-    ounces: "oz",
-    lb: "lb",
-    lbs: "lb",
-    pound: "lb",
-    pounds: "lb",
     clove: "clove",
     cloves: "clove",
     can: "can",
@@ -119,7 +137,7 @@ const UNIT_ALIASES: Record<string, string> = {
     handfuls: "handful",
 };
 
-const SHORT_UNITS = new Set(["g", "kg", "mg", "ml", "l", "tsp", "tbsp", "oz", "lb"]);
+const SHORT_UNITS = new Set(["g", "kg", "ml", "L"]);
 const PLURAL_UNITS: Record<string, string> = {
     bunch: "bunches",
     pinch: "pinches",
@@ -147,23 +165,60 @@ function parseQuantity(value: string): { amount: number; unit: string } | null {
     }
 
     const rawUnit = normalizeName(match[2]).replace(/\./g, "").trim();
+    const conversion = METRIC_UNIT_CONVERSIONS[rawUnit];
+    if (conversion) {
+        return {
+            amount: amount * conversion.factor,
+            unit: conversion.unit,
+        };
+    }
+
     if (rawUnit && !UNIT_ALIASES[rawUnit]) return null;
     return { amount, unit: UNIT_ALIASES[rawUnit] ?? "" };
 }
 
 function formatQuantity(amount: number, unit: string): string {
-    const rounded = Number(amount.toFixed(3));
-    const formattedAmount = String(rounded);
+    const wholeAmount = Math.round(amount);
+    const halfAmount = Math.floor(amount) + 0.5;
+    const roundedAmount =
+        Math.abs(amount - halfAmount) < 0.000001 ? halfAmount : wholeAmount;
+    let displayAmount = roundedAmount;
+    let displayUnit = unit;
+
+    if (
+        (unit === "g" || unit === "ml") &&
+        roundedAmount >= 1000 &&
+        roundedAmount % 500 === 0
+    ) {
+        displayAmount = roundedAmount / 1000;
+        displayUnit = unit === "g" ? "kg" : "L";
+    }
+
+    const formattedAmount = String(displayAmount).replace(".", ",");
     const formattedUnit =
-        unit && !SHORT_UNITS.has(unit) && rounded !== 1
-            ? PLURAL_UNITS[unit] ?? `${unit}s`
-            : unit;
+        displayUnit && !SHORT_UNITS.has(displayUnit) && displayAmount !== 1
+            ? PLURAL_UNITS[displayUnit] ?? `${displayUnit}s`
+            : displayUnit;
     return [formattedAmount, formattedUnit].filter(Boolean).join(" ");
 }
 
+export function formatMetricMeasure(value: string): string {
+    if (!value.trim()) return value;
+
+    return value
+        .split(" + ")
+        .map((component) => {
+            const parsed = parseQuantity(component);
+            return parsed
+                ? formatQuantity(parsed.amount, parsed.unit)
+                : component.trim();
+        })
+        .join(" + ");
+}
+
 export function mergeShoppingMeasures(first: string, second: string): string {
-    if (!first.trim()) return second.trim();
-    if (!second.trim()) return first.trim();
+    if (!first.trim()) return formatMetricMeasure(second);
+    if (!second.trim()) return formatMetricMeasure(first);
 
     const groupedQuantities = new Map<string, number>();
     const otherMeasures = new Map<string, string>();
@@ -273,7 +328,7 @@ export function calculateMissingShoppingItems(
 
         items.set(canonicalName, {
             name: ingredient.name,
-            measure: ingredient.measure,
+            measure: formatMetricMeasure(ingredient.measure),
             estimatedPrice: estimateCarrefourPrice(ingredient.name),
             purchased: false,
         });

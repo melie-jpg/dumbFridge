@@ -1,7 +1,11 @@
 import { useShopping } from "@/context/ShoppingContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { computeSuggestedShoppingDate, formatLocalDate, parseLocalDate } from "@/utils/shoppingDate";
-import { calculateMissingShoppingItems, canonicalIngredientName } from "@/services/shoppingService";
+import {
+    calculateMissingShoppingItems,
+    canonicalIngredientName,
+    formatMetricMeasure,
+} from "@/services/shoppingService";
 import { useFridge } from "@/context/FridgeContext";
 import { useEffect, useMemo, useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
@@ -286,7 +290,9 @@ export default function ShoppingScreen() {
                                 {item.name}
                             </Text>
                             {item.measure ? (
-                                <Text style={styles.itemMeasure}>{item.measure}</Text>
+                                <Text style={styles.itemMeasure}>
+                                    {formatMetricMeasure(item.measure)}
+                                </Text>
                             ) : null}
                         </View>
 

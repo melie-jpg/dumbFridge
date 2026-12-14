@@ -1,11 +1,12 @@
-import React, { useEffect, useState } from "react";
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { extractIngredients, getMealById, splitInstructions } from "@/services/recipeApi";
-import { MealDetail } from "@/types/Recipe";
-import { useShopping } from "@/context/ShoppingContext";
 import { useFridge } from "@/context/FridgeContext";
+import { useShopping } from "@/context/ShoppingContext";
+import { extractIngredients, getMealById, splitInstructions } from "@/services/recipeApi";
+import { formatMetricMeasure } from "@/services/shoppingService";
+import { MealDetail } from "@/types/Recipe";
 import { formatLocalDate } from "@/utils/shoppingDate";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 const formatDateLabel = (date: Date) =>
     date.toLocaleDateString("en-US", {
@@ -161,7 +162,7 @@ export default function RecipeDetail() {
                         >
                             <Text style={styles.bullet}>•</Text>
                             <Text style={styles.listText}>
-                                {item.measure ? `${item.measure} ` : ""}
+                                {item.measure ? `${formatMetricMeasure(item.measure)} ` : ""}
                                 {item.name}
                             </Text>
                         </View>
