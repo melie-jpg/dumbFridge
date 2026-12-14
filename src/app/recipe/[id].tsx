@@ -3,6 +3,30 @@ import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { extractIngredients, getMealById, splitInstructions } from "@/services/recipeApi";
 import { MealDetail } from "@/types/Recipe";
+import { useShopping } from "@/context/ShoppingContext";
+import { useFridge } from "@/context/FridgeContext";
+import { formatLocalDate } from "@/utils/shoppingDate";
+
+const formatDateLabel = (date: Date) =>
+    date.toLocaleDateString("en-US", {
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+    });
+
+function getPlanDateOptions(): { date: string; label: string }[] {
+    const today = new Date();
+    today.setHours(12, 0, 0, 0);
+
+    return Array.from({ length: 7 }, (_, offset) => {
+        const date = new Date(today);
+        date.setDate(date.getDate() + offset);
+        return {
+            date: formatLocalDate(date),
+            label: offset === 0 ? "Today" : formatDateLabel(date),
+        };
+    });
+}
 
 /**
  * Écran détail d'une recette :
@@ -13,6 +37,12 @@ export default function RecipeDetail() {
     // Récupère le paramètre dynamique "id" passé dans la route
     const { id } = useLocalSearchParams<{ id: string }>();
     const router = useRouter(); // Sert à revenir à l'écran précédent
+    const { plan, addRecipeIngredients, addPlannedMeal } = useShopping();
+    const { foods } = useFridge();
+    const [shoppingAdded, setShoppingAdded] = useState(false);
+    const [selectedPlanDate, setSelectedPlanDate] = useState(() =>
+        formatLocalDate(new Date())
+    );
 
     // Contient les détails complets de la recette récupérée depuis l'API
     const [meal, setMeal] = useState<MealDetail | null>(null);
@@ -92,6 +122,12 @@ export default function RecipeDetail() {
     // Prépare la liste des ingrédients et la liste des étapes pour le rendu
     const ingredients = extractIngredients(meal);
     const steps = splitInstructions(meal.strInstructions);
+    const planDateOptions = getPlanDateOptions();
+    const alreadyPlanned = plan.plannedMeals.some(
+        (plannedMeal) =>
+            plannedMeal.recipeId === meal.idMeal &&
+            plannedMeal.date === selectedPlanDate
+    );
 
     return (
         <ScrollView style={styles.container} contentContainerStyle={styles.content}>
@@ -130,6 +166,70 @@ export default function RecipeDetail() {
                             </Text>
                         </View>
                     ))}
+                </View>
+                <Pressable
+                    style={[styles.shoppingButton, shoppingAdded && styles.shoppingButtonAdded]}
+                    onPress={() => {
+                        addRecipeIngredients(meal.idMeal, ingredients, foods);
+                        setShoppingAdded(true);
+                    }}
+                >
+                    <Text style={styles.shoppingButtonText}>
+                        {shoppingAdded
+                            ? "Missing ingredients added ✓"
+                            : "Add missing ingredients to shopping list"}
+                    </Text>
+                </Pressable>
+
+                <View style={styles.planCard}>
+                    <Text style={styles.planTitle}>Plan this meal</Text>
+                    <Text style={styles.planDescription}>
+                        Choose a day to add this recipe to your meal plan and shopping list.
+                    </Text>
+                    <View style={styles.planDateGrid}>
+                        {planDateOptions.map((option) => {
+                            const selected = selectedPlanDate === option.date;
+                            return (
+                                <Pressable
+                                    key={option.date}
+                                    style={[
+                                        styles.planDateChip,
+                                        selected && styles.planDateChipSelected,
+                                    ]}
+                                    onPress={() => setSelectedPlanDate(option.date)}
+                                >
+                                    <Text
+                                        style={[
+                                            styles.planDateText,
+                                            selected && styles.planDateTextSelected,
+                                        ]}
+                                    >
+                                        {option.label}
+                                    </Text>
+                                </Pressable>
+                            );
+                        })}
+                    </View>
+                    <Pressable
+                        disabled={alreadyPlanned}
+                        style={[
+                            styles.shoppingButton,
+                            alreadyPlanned && styles.shoppingButtonAdded,
+                        ]}
+                        onPress={() => {
+                            addPlannedMeal(
+                                meal.idMeal,
+                                meal.strMeal,
+                                selectedPlanDate,
+                                ingredients
+                            );
+                            setShoppingAdded(true);
+                        }}
+                    >
+                        <Text style={styles.shoppingButtonText}>
+                            {alreadyPlanned ? "Already planned ✓" : "Plan meal"}
+                        </Text>
+                    </Pressable>
                 </View>
             </View>
 
@@ -250,6 +350,66 @@ const styles = StyleSheet.create({
         fontSize: 15,
         color: "#374151",
         flex: 1,
+    },
+    shoppingButton: {
+        backgroundColor: "#31845B",
+        borderRadius: 12,
+        alignItems: "center",
+        justifyContent: "center",
+        marginTop: 10,
+        paddingVertical: 14,
+    },
+    shoppingButtonAdded: {
+        backgroundColor: "#254B36",
+    },
+    shoppingButtonText: {
+        color: "#FFFFFF",
+        fontSize: 15,
+        fontWeight: "800",
+    },
+    planCard: {
+        backgroundColor: "#FFFFFF",
+        borderRadius: 14,
+        padding: 14,
+        marginTop: 16,
+        borderWidth: 1,
+        borderColor: "#E5E7EB",
+    },
+    planTitle: {
+        fontSize: 16,
+        fontWeight: "800",
+        color: "#254B36",
+    },
+    planDescription: {
+        color: "#6B7280",
+        fontSize: 13,
+        lineHeight: 18,
+        marginTop: 4,
+        marginBottom: 10,
+    },
+    planDateGrid: {
+        flexDirection: "row",
+        flexWrap: "wrap",
+        gap: 8,
+    },
+    planDateChip: {
+        backgroundColor: "#F9FAFB",
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: "#E5E7EB",
+        paddingHorizontal: 10,
+        paddingVertical: 8,
+    },
+    planDateChipSelected: {
+        backgroundColor: "#31845B",
+        borderColor: "#31845B",
+    },
+    planDateText: {
+        color: "#4B5563",
+        fontWeight: "700",
+    },
+    planDateTextSelected: {
+        color: "#FFFFFF",
     },
     stepRow: {
         flexDirection: "row",

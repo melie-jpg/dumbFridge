@@ -7,7 +7,7 @@ import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Tex
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function ConfigurationScreen() {
-    const { preferences, loading, addAllergy, removeAllergy, updateDiet, savePreferences } = usePreferences();
+    const { preferences, loading, addAllergy, removeAllergy, updateDiet, updateShoppingIntervalDays, savePreferences } = usePreferences();
     const [showSearch, setShowSearch] = useState(false);
     const [saving, setSaving] = useState(false);
 
@@ -73,6 +73,50 @@ export default function ConfigurationScreen() {
                     ))}
                 </View>
 
+                <View style={styles.section}>
+                    <View style={styles.sectionHeader}>
+                        <MaterialCommunityIcons name="calendar-clock" size={26} color="#397D54" />
+                        <Text style={styles.sectionTitle}>Shopping frequency</Text>
+                    </View>
+
+                    <Text style={styles.description}>
+                        How often do you want to go shopping?
+                    </Text>
+
+                    <View style={styles.frequencyOptions}>
+                        {Array.from({ length: 6 }, (_, index) => index + 2).map(days => {
+                            const selected = preferences.shoppingIntervalDays === days;
+
+                            return (
+                                <Pressable
+                                    key={days}
+                                    style={[styles.frequencyOption, selected && styles.selectedFrequencyOption]}
+                                    onPress={() => updateShoppingIntervalDays(days)}
+                                >
+                                    <Text style={[styles.frequencyOptionText, selected && styles.selectedFrequencyOptionText]}>
+                                        {days}
+                                    </Text>
+                                </Pressable>
+                            );
+                        })}
+                    </View>
+
+                    <Text style={styles.description}>
+                        {preferences.shoppingIntervalDays
+                            ? `Every ${preferences.shoppingIntervalDays} days`
+                            : "Select an interval of 2–7 days for your shopping date suggestion."}
+                    </Text>
+
+                    {preferences.shoppingIntervalDays !== undefined && (
+                        <Pressable
+                            style={styles.clearMealsOption}
+                            onPress={() => updateShoppingIntervalDays(undefined)}
+                        >
+                            <Text style={styles.clearMealsOptionText}>Clear selection</Text>
+                        </Pressable>
+                    )}
+                </View>
+
                 <Pressable style={styles.saveButton} onPress={handleSave} disabled={saving}>
                     <Text style={styles.saveText}>{saving ? "Saving..." : "Save preferences"}</Text>
                 </Pressable>
@@ -114,6 +158,13 @@ const styles = StyleSheet.create({
     dietOption: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 13, borderRadius: 12 },
     selectedDiet: { backgroundColor: "#E2EEE3" },
     dietText: { fontSize: 16, color: "#254B36" },
+    frequencyOptions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    frequencyOption: { width: 42, height: 42, borderRadius: 12, borderWidth: 1, borderColor: "#D8E2D9", alignItems: "center", justifyContent: "center" },
+    selectedFrequencyOption: { backgroundColor: "#397D54", borderColor: "#397D54" },
+    frequencyOptionText: { color: "#254B36", fontWeight: "700" },
+    selectedFrequencyOptionText: { color: "#FFFFFF" },
+    clearMealsOption: { alignSelf: "flex-start", paddingVertical: 6 },
+    clearMealsOptionText: { color: "#397D54", fontWeight: "700" },
     saveButton: { backgroundColor: "#254B36", padding: 18, borderRadius: 16, alignItems: "center" },
     saveText: { color: "#FFFFFF", fontSize: 16, fontWeight: "700" },
     modal: { flex: 1, backgroundColor: "#FFFFFF", padding: 20 },

@@ -7,4 +7,5 @@ export type Diet = typeof DIETS[number];
 export type Preferences = {
     allergies: Ingredient[];
     diet: Diet;
+    shoppingIntervalDays?: number;
 };

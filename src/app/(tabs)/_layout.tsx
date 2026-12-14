@@ -54,6 +54,15 @@ export default function TabLayout() {
             />
 
             <Tabs.Screen
+                name="shopping"
+                options={{
+                    title: "Shopping",
+                    headerShown: false,
+                    tabBarIcon: ({ color }) => <Text style={{ color, fontSize: 22 }}>🛒</Text>,
+                }}
+            />
+
+            <Tabs.Screen
                 name="configuration"
                 options={{
                     title: "Settings",

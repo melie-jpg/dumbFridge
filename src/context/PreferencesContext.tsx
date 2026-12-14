@@ -9,6 +9,7 @@ type PreferencesContextType = {
     addAllergy: (ingredient: Ingredient) => void;
     removeAllergy: (id: string) => void;
     updateDiet: (diet: Diet) => void;
+    updateShoppingIntervalDays: (days?: number) => void;
     savePreferences: () => Promise<void>;
 };
 
@@ -34,7 +35,31 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
             const data = await AsyncStorage.getItem(STORAGE_KEY);
 
             if (data) {
-                setPreferences(JSON.parse(data));
+                const savedPreferences = JSON.parse(data) as Partial<Preferences> & {
+                    mealsPerWeek?: number;
+                };
+                const legacyInterval =
+                    savedPreferences.mealsPerWeek !== undefined &&
+                    Number.isFinite(savedPreferences.mealsPerWeek) &&
+                    savedPreferences.mealsPerWeek > 0
+                        ? Math.max(
+                              2,
+                              Math.min(7, Math.floor(7 / savedPreferences.mealsPerWeek))
+                          )
+                        : undefined;
+                const shoppingIntervalDays =
+                    savedPreferences.shoppingIntervalDays ?? legacyInterval;
+
+                setPreferences({
+                    allergies: savedPreferences.allergies ?? [],
+                    diet: savedPreferences.diet ?? DEFAULT_PREFERENCES.diet,
+                    ...(shoppingIntervalDays !== undefined &&
+                    Number.isInteger(shoppingIntervalDays) &&
+                    shoppingIntervalDays >= 2 &&
+                    shoppingIntervalDays <= 7
+                        ? { shoppingIntervalDays }
+                        : {}),
+                });
             }
         } catch (error) {
             console.error("Failed to load preferences", error);
@@ -68,7 +93,11 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
         setPreferences(previous => ({ ...previous, diet }));
     }
 
-    return <PreferencesContext.Provider value={{ preferences, loading, addAllergy, removeAllergy, updateDiet, savePreferences }}>{children}</PreferencesContext.Provider>;
+    function updateShoppingIntervalDays(days?: number) {
+        setPreferences(previous => ({ ...previous, shoppingIntervalDays: days }));
+    }
+
+    return <PreferencesContext.Provider value={{ preferences, loading, addAllergy, removeAllergy, updateDiet, updateShoppingIntervalDays, savePreferences }}>{children}</PreferencesContext.Provider>;
 }
 
 export function usePreferences() {
