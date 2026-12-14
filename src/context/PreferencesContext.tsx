@@ -27,46 +27,46 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        loadPreferences();
-    }, []);
+        async function loadPreferences() {
+            try {
+                const data = await AsyncStorage.getItem(STORAGE_KEY);
 
-    async function loadPreferences() {
-        try {
-            const data = await AsyncStorage.getItem(STORAGE_KEY);
+                if (data) {
+                    const savedPreferences = JSON.parse(data) as Partial<Preferences> & {
+                        mealsPerWeek?: number;
+                    };
+                    const legacyInterval =
+                        savedPreferences.mealsPerWeek !== undefined &&
+                        Number.isFinite(savedPreferences.mealsPerWeek) &&
+                        savedPreferences.mealsPerWeek > 0
+                            ? Math.max(
+                                  2,
+                                  Math.min(7, Math.floor(7 / savedPreferences.mealsPerWeek))
+                              )
+                            : undefined;
+                    const shoppingIntervalDays =
+                        savedPreferences.shoppingIntervalDays ?? legacyInterval;
 
-            if (data) {
-                const savedPreferences = JSON.parse(data) as Partial<Preferences> & {
-                    mealsPerWeek?: number;
-                };
-                const legacyInterval =
-                    savedPreferences.mealsPerWeek !== undefined &&
-                    Number.isFinite(savedPreferences.mealsPerWeek) &&
-                    savedPreferences.mealsPerWeek > 0
-                        ? Math.max(
-                              2,
-                              Math.min(7, Math.floor(7 / savedPreferences.mealsPerWeek))
-                          )
-                        : undefined;
-                const shoppingIntervalDays =
-                    savedPreferences.shoppingIntervalDays ?? legacyInterval;
-
-                setPreferences({
-                    allergies: savedPreferences.allergies ?? [],
-                    diet: savedPreferences.diet ?? DEFAULT_PREFERENCES.diet,
-                    ...(shoppingIntervalDays !== undefined &&
-                    Number.isInteger(shoppingIntervalDays) &&
-                    shoppingIntervalDays >= 2 &&
-                    shoppingIntervalDays <= 7
-                        ? { shoppingIntervalDays }
-                        : {}),
-                });
+                    setPreferences({
+                        allergies: savedPreferences.allergies ?? [],
+                        diet: savedPreferences.diet ?? DEFAULT_PREFERENCES.diet,
+                        ...(shoppingIntervalDays !== undefined &&
+                        Number.isInteger(shoppingIntervalDays) &&
+                        shoppingIntervalDays >= 2 &&
+                        shoppingIntervalDays <= 7
+                            ? { shoppingIntervalDays }
+                            : {}),
+                    });
+                }
+            } catch (error) {
+                console.error("Failed to load preferences", error);
+            } finally {
+                setLoading(false);
             }
-        } catch (error) {
-            console.error("Failed to load preferences", error);
-        } finally {
-            setLoading(false);
         }
-    }
+
+        void loadPreferences();
+    }, []);
 
     async function savePreferences() {
         await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(preferences));

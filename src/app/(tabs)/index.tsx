@@ -18,7 +18,7 @@ export default function HomeScreen() {
                 </View>
 
                 <View>
-                    <Text style={styles.title}>What's cooking?</Text>
+                    <Text style={styles.title}>What&apos;s cooking?</Text>
                     <Text style={styles.subtitle}>Less waste. More taste.</Text>
                 </View>
 

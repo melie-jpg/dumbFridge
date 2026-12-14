@@ -25,25 +25,30 @@ export default function RecipeList() {
     // Message d'erreur éventuel en cas d'échec réseau
     const [error, setError] = useState<string | null>(null);
 
-    /**
-     * Charge toutes les catégories depuis l'API au montage du composant.
-     */
-    const loadCategories = async () => {
-        setLoading(true); // Active l'indicateur de chargement
-        setError(null); // Réinitialise une éventuelle erreur précédente
-        try {
-            const data = await getCategories(); // Fetch sur categories.php
-            setCategories(data); // Enregistre les catégories reçues
-        } catch {
-            setError("Impossible de charger les catégories."); // Message lisible pour l'utilisateur
-        } finally {
-            setLoading(false); // Coupe le chargement dans tous les cas
-        }
-    };
-
-    // Déclenche le chargement initial des catégories une seule fois à l'ouverture
+    // Charge les catégories au montage sans déclencher de mise à jour synchrone.
     useEffect(() => {
-        loadCategories();
+        let cancelled = false;
+
+        async function loadInitialCategories() {
+            await Promise.resolve();
+            if (cancelled) return;
+
+            try {
+                const data = await getCategories();
+                if (!cancelled) setCategories(data);
+            } catch {
+                if (!cancelled) {
+                    setError("Impossible de charger les catégories.");
+                }
+            } finally {
+                if (!cancelled) setLoading(false);
+            }
+        }
+
+        void loadInitialCategories();
+        return () => {
+            cancelled = true;
+        };
     }, []);
 
     /**
@@ -72,6 +77,24 @@ export default function RecipeList() {
         setError(null); // Nettoie l'erreur éventuelle
     };
 
+    const handleRetry = async () => {
+        if (selectedCategory) {
+            await handleSelectCategory(selectedCategory);
+            return;
+        }
+
+        setLoading(true);
+        setError(null);
+
+        try {
+            setCategories(await getCategories());
+        } catch {
+            setError("Impossible de charger les catégories.");
+        } finally {
+            setLoading(false);
+        }
+    };
+
     /**
      * Ouvre l'écran détail [id].tsx pour la recette sélectionnée.
      */
@@ -97,7 +120,7 @@ export default function RecipeList() {
                 <Text style={styles.errorText}>{error}</Text>
                 <Pressable
                     style={styles.retryButton}
-                    onPress={() => (selectedCategory ? handleSelectCategory(selectedCategory) : loadCategories())}
+                    onPress={handleRetry}
                 >
                     <Text style={styles.retryButtonText}>Réessayer</Text>
                 </Pressable>

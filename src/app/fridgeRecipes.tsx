@@ -1,10 +1,18 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { RecipeListCard } from "@/components/recipe/RecipeListCard";
 import { useFridge } from "@/context/FridgeContext";
 import { getMealsByFridgeIngredients } from "@/services/recipeApi";
+import { Food } from "@/types/Food";
 import { FridgeMealMatch } from "@/types/Recipe";
+
+async function findMatchingRecipes(foods: Food[]): Promise<FridgeMealMatch[]> {
+    if (foods.length === 0) return [];
+
+    const ingredientNames = foods.map((food) => food.ingredient.strIngredient);
+    return getMealsByFridgeIngredients(ingredientNames);
+}
 
 /**
  * Écran des recettes suggérées à partir du contenu du frigo :
@@ -19,42 +27,51 @@ export default function FridgeRecipes() {
     // Liste des recettes triées par nombre d'ingrédients du frigo correspondants
     const [meals, setMeals] = useState<FridgeMealMatch[]>([]);
     // Indique qu'une recherche est en cours auprès de l'API
-    const [loading, setLoading] = useState<boolean>(false);
+    const [loading, setLoading] = useState<boolean>(true);
     // Message d'erreur éventuel si l'API échoue
     const [error, setError] = useState<string | null>(null);
 
-    /**
-     * Lance la recherche de recettes à partir des ingrédients actuels du frigo.
-     */
-    const loadMatchingRecipes = useCallback(async () => {
-        // Si le frigo est vide, on vide les recettes sans appeler l'API
-        if (foods.length === 0) {
-            setMeals([]);
-            setLoading(false);
+    // Relance la recherche à l'ouverture de l'écran et si le contenu du frigo change
+    useEffect(() => {
+        let cancelled = false;
+
+        async function loadMatchingRecipes() {
+            await Promise.resolve();
+            if (cancelled) return;
+
+            setLoading(true);
             setError(null);
-            return;
+
+            try {
+                const sortedMeals = await findMatchingRecipes(foods);
+                if (!cancelled) setMeals(sortedMeals);
+            } catch {
+                if (!cancelled) {
+                    setError("Impossible de rechercher des recettes pour votre frigo.");
+                }
+            } finally {
+                if (!cancelled) setLoading(false);
+            }
         }
 
-        setLoading(true); // Active l'indicateur de chargement
-        setError(null); // Réinitialise une éventuelle erreur précédente
+        void loadMatchingRecipes();
+        return () => {
+            cancelled = true;
+        };
+    }, [foods]);
+
+    const handleRetry = async () => {
+        setLoading(true);
+        setError(null);
 
         try {
-            // Extrait uniquement les noms d'ingrédients attendus par TheMealDB
-            const ingredientNames = foods.map((food) => food.ingredient.strIngredient);
-            // Fetch ingrédient par ingrédient puis trie par nombre de correspondances
-            const sortedMeals = await getMealsByFridgeIngredients(ingredientNames);
-            setMeals(sortedMeals); // Enregistre les recettes triées
+            setMeals(await findMatchingRecipes(foods));
         } catch {
             setError("Impossible de rechercher des recettes pour votre frigo.");
         } finally {
-            setLoading(false); // Coupe le chargement dans tous les cas
+            setLoading(false);
         }
-    }, [foods]);
-
-    // Relance la recherche à l'ouverture de l'écran et si le contenu du frigo change
-    useEffect(() => {
-        loadMatchingRecipes();
-    }, [loadMatchingRecipes]);
+    };
 
     /**
      * Ouvre la page détail /recipe/[id] pour la recette sélectionnée.
@@ -94,7 +111,7 @@ export default function FridgeRecipes() {
         return (
             <View style={styles.center}>
                 <Text style={styles.errorText}>{error}</Text>
-                <Pressable style={styles.actionButton} onPress={loadMatchingRecipes}>
+                <Pressable style={styles.actionButton} onPress={handleRetry}>
                     <Text style={styles.actionButtonText}>Réessayer</Text>
                 </Pressable>
             </View>
