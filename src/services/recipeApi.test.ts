@@ -11,6 +11,8 @@ import {
 import type { MealCategory, MealDetail, MealSummary } from "@/types/Recipe";
 
 // Les réponses HTTP simulées rendent ces tests déterministes et indépendants du réseau.
+// Ils vérifient aussi la fonctionnalité de recherche de recettes à partir du frigo
+// en réutilisant l'appel `filter.php?i=<ingredient>` déjà intégré à l'application.
 const fetchMock = jest.spyOn(globalThis, "fetch");
 
 afterEach(() => {
@@ -77,6 +79,7 @@ describe("TheMealDB endpoints", () => {
     });
 
     it("trims and encodes an ingredient name", async () => {
+        // Cet appel est celui utilisé par la fonctionnalité de recettes du frigo.
         const meals = [mealSummary("52772", "Teriyaki Chicken Casserole")];
         fetchMock.mockResolvedValueOnce(jsonResponse({ meals }));
 
@@ -103,12 +106,14 @@ describe("TheMealDB endpoints", () => {
 
 describe("recipes matched to fridge ingredients", () => {
     it("does not make requests when the fridge has no ingredient names", async () => {
+        // La fonctionnalité du frigo ne doit pas appeler l'API lorsqu'aucun ingrédient n'est disponible.
         await expect(getMealsByFridgeIngredients([" ", ""])).resolves.toEqual([]);
         expect(fetchMock).not.toHaveBeenCalled();
     });
 
     it("deduplicates requests, combines shared recipes, and sorts the results", async () => {
-        // La même recette pour deux ingrédients permet de vérifier le regroupement côté application.
+        // La fonctionnalité appelle l'API une fois par ingrédient, puis regroupe
+        // les recettes communes et les trie selon le nombre de correspondances.
         const sharedMeal = mealSummary("1", "Shared meal");
         const chickenMeal = mealSummary("2", "Chicken meal");
         const onionMeal = mealSummary("3", "Onion meal");
@@ -144,7 +149,8 @@ describe("recipes matched to fridge ingredients", () => {
     });
 
     it("returns an empty result when every ingredient has no matches", async () => {
-        // Chaque requête doit avoir sa propre réponse, car son corps ne peut être lu qu'une fois.
+        // La fonctionnalité utilise plusieurs appels à l'API ; chaque réponse doit avoir
+        // son propre corps, car celui-ci ne peut être lu qu'une fois.
         fetchMock.mockImplementation(async () => jsonResponse({ meals: null }));
 
         await expect(getMealsByFridgeIngredients(["chicken", "onion"])).resolves.toEqual(
