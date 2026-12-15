@@ -47,7 +47,7 @@ export default function FridgeRecipes() {
                 if (!cancelled) setMeals(sortedMeals);
             } catch {
                 if (!cancelled) {
-                    setError("Impossible de rechercher des recettes pour votre frigo.");
+                    setError("Unable to find recipes using your fridge ingredients.");
                 }
             } finally {
                 if (!cancelled) setLoading(false);
@@ -67,7 +67,7 @@ export default function FridgeRecipes() {
         try {
             setMeals(await findMatchingRecipes(foods));
         } catch {
-            setError("Impossible de rechercher des recettes pour votre frigo.");
+            setError("Unable to find recipes using your fridge ingredients.");
         } finally {
             setLoading(false);
         }
@@ -85,12 +85,12 @@ export default function FridgeRecipes() {
         return (
             <View style={styles.center}>
                 <Text style={styles.emptyEmoji}>🧊</Text>
-                <Text style={styles.emptyTitle}>Aucune recette à afficher</Text>
+                <Text style={styles.emptyTitle}>No recipes to show</Text>
                 <Text style={styles.emptyText}>
-                    Votre frigo est vide. Ajoutez des ingrédients pour trouver des recettes.
+                    Your fridge is empty. Add ingredients to find recipes.
                 </Text>
                 <Pressable style={styles.actionButton} onPress={() => router.push("/fridge")}>
-                    <Text style={styles.actionButtonText}>Remplir mon frigo</Text>
+                    <Text style={styles.actionButtonText}>Add ingredients</Text>
                 </Pressable>
             </View>
         );
@@ -101,7 +101,7 @@ export default function FridgeRecipes() {
         return (
             <View style={styles.center}>
                 <ActivityIndicator size="large" color="#4F8A5B" />
-                <Text style={styles.infoText}>Recherche de recettes avec vos ingrédients...</Text>
+                <Text style={styles.infoText}>Finding recipes using your ingredients...</Text>
             </View>
         );
     }
@@ -112,7 +112,7 @@ export default function FridgeRecipes() {
             <View style={styles.center}>
                 <Text style={styles.errorText}>{error}</Text>
                 <Pressable style={styles.actionButton} onPress={handleRetry}>
-                    <Text style={styles.actionButtonText}>Réessayer</Text>
+                    <Text style={styles.actionButtonText}>Retry</Text>
                 </Pressable>
             </View>
         );
@@ -123,9 +123,9 @@ export default function FridgeRecipes() {
         return (
             <View style={styles.center}>
                 <Text style={styles.emptyEmoji}>🍽️</Text>
-                <Text style={styles.emptyTitle}>Aucune recette trouvée</Text>
+                <Text style={styles.emptyTitle}>No recipes found</Text>
                 <Text style={styles.emptyText}>
-                    Aucune recette ne correspond aux ingrédients actuellement dans votre frigo.
+                    No recipes match the ingredients currently in your fridge.
                 </Text>
             </View>
         );
@@ -140,7 +140,7 @@ export default function FridgeRecipes() {
                 contentContainerStyle={styles.list}
                 ListHeaderComponent={
                     <Text style={styles.subtitle}>
-                        {meals.length} recette(s) trouvée(s) avec votre frigo
+                        Found {meals.length} {meals.length === 1 ? "recipe" : "recipes"} using your fridge ingredients
                     </Text>
                 }
                 renderItem={({ item }) => (
@@ -148,7 +148,7 @@ export default function FridgeRecipes() {
                     <RecipeListCard
                         title={item.strMeal}
                         imageUrl={item.strMealThumb}
-                        subtitle={`${item.matchCount} ingrédient(s) : ${item.matchedIngredients.join(", ")}`}
+                        subtitle={`${item.matchCount} matching ${item.matchCount === 1 ? "ingredient" : "ingredients"}: ${item.matchedIngredients.join(", ")}`}
                         onPress={() => handleOpenRecipe(item.idMeal)}
                     />
                 )}

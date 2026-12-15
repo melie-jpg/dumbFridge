@@ -38,7 +38,7 @@ export default function RecipeList() {
                 if (!cancelled) setCategories(data);
             } catch {
                 if (!cancelled) {
-                    setError("Impossible de charger les catégories.");
+                    setError("Unable to load categories.");
                 }
             } finally {
                 if (!cancelled) setLoading(false);
@@ -62,7 +62,7 @@ export default function RecipeList() {
             const data = await getMealsByCategory(categoryName); // Fetch sur filter.php?c=...
             setMeals(data); // Stocke les recettes de la catégorie
         } catch {
-            setError(`Impossible de charger les recettes pour ${categoryName}.`);
+            setError(`Unable to load recipes for ${categoryName}.`);
         } finally {
             setLoading(false); // Coupe le chargement
         }
@@ -89,7 +89,7 @@ export default function RecipeList() {
         try {
             setCategories(await getCategories());
         } catch {
-            setError("Impossible de charger les catégories.");
+            setError("Unable to load categories.");
         } finally {
             setLoading(false);
         }
@@ -108,7 +108,7 @@ export default function RecipeList() {
         return (
             <View style={styles.center}>
                 <ActivityIndicator size="large" color="#4F8A5B" />
-                <Text style={styles.infoText}>Chargement...</Text>
+                <Text style={styles.infoText}>Loading...</Text>
             </View>
         );
     }
@@ -122,7 +122,7 @@ export default function RecipeList() {
                     style={styles.retryButton}
                     onPress={handleRetry}
                 >
-                    <Text style={styles.retryButtonText}>Réessayer</Text>
+                    <Text style={styles.retryButtonText}>Retry</Text>
                 </Pressable>
             </View>
         );
@@ -140,7 +140,7 @@ export default function RecipeList() {
                         // En-tête avec bouton retour et compteur de recettes
                         <View style={styles.headerRow}>
                             <Pressable style={styles.backButton} onPress={handleBackToCategories}>
-                                <Text style={styles.backButtonText}>← Catégories</Text>
+                                <Text style={styles.backButtonText}>← Categories</Text>
                             </Pressable>
                             <Text style={styles.subtitle}>
                                 {selectedCategory} ({meals.length})
@@ -169,7 +169,7 @@ export default function RecipeList() {
                 contentContainerStyle={styles.list}
                 ListHeaderComponent={
                     <Text style={styles.subtitle}>
-                        {categories.length} catégories disponibles
+                        {categories.length} {categories.length === 1 ? "category" : "categories"} available
                     </Text>
                 }
                 renderItem={({ item }) => (

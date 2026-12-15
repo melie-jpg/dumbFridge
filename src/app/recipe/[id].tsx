@@ -61,7 +61,7 @@ export default function RecipeDetail() {
 
         const loadMeal = async () => {
             if (!id) {
-                setError("Identifiant de recette manquant.");
+                setError("Recipe ID is missing.");
                 setLoading(false);
                 return;
             }
@@ -74,13 +74,13 @@ export default function RecipeDetail() {
                 if (!isMounted) return; // Stoppe si le composant est déjà démonté
 
                 if (!data) {
-                    setError("Recette introuvable."); // Cas où meals vaut null
+                    setError("Recipe not found."); // Cas où meals vaut null
                 } else {
                     setMeal(data); // Enregistre la recette pour l'affichage
                 }
             } catch {
                 if (isMounted) {
-                    setError("Erreur lors du chargement de la recette.");
+                    setError("Unable to load recipe.");
                 }
             } finally {
                 if (isMounted) {
@@ -102,7 +102,7 @@ export default function RecipeDetail() {
         return (
             <View style={styles.centerContainer}>
                 <ActivityIndicator size="large" color="#4F8A5B" />
-                <Text style={styles.loadingText}>Chargement de la recette...</Text>
+                <Text style={styles.loadingText}>Loading recipe...</Text>
             </View>
         );
     }
@@ -112,9 +112,9 @@ export default function RecipeDetail() {
         return (
             <View style={styles.centerContainer}>
                 <Text style={styles.errorEmoji}>🤷</Text>
-                <Text style={styles.errorText}>{error ?? "Recette introuvable"}</Text>
+                <Text style={styles.errorText}>{error ?? "Recipe not found."}</Text>
                 <Pressable style={styles.backButton} onPress={() => router.back()}>
-                    <Text style={styles.backButtonText}>← Retour</Text>
+                    <Text style={styles.backButtonText}>← Back</Text>
                 </Pressable>
             </View>
         );
@@ -134,7 +134,7 @@ export default function RecipeDetail() {
         <ScrollView style={styles.container} contentContainerStyle={styles.content}>
             {/* Bouton pour revenir à la liste des recettes */}
             <Pressable style={styles.topBackButton} onPress={() => router.back()}>
-                <Text style={styles.topBackText}>← Retour</Text>
+                <Text style={styles.topBackText}>← Back</Text>
             </Pressable>
 
             {/* Carte d'en-tête avec photo, titre, catégorie et origine */}
@@ -153,7 +153,7 @@ export default function RecipeDetail() {
 
             {/* Section Ingrédients */}
             <View style={styles.section}>
-                <Text style={styles.sectionTitle}>Ingrédients ({ingredients.length})</Text>
+                <Text style={styles.sectionTitle}>Ingredients ({ingredients.length})</Text>
                 <View style={styles.card}>
                     {ingredients.map((item, index) => (
                         <View
@@ -236,7 +236,7 @@ export default function RecipeDetail() {
 
             {/* Section Étapes de préparation */}
             <View style={styles.section}>
-                <Text style={styles.sectionTitle}>Préparation</Text>
+                <Text style={styles.sectionTitle}>Instructions</Text>
                 {steps.map((step, index) => (
                     <View key={index} style={styles.stepRow}>
                         <View style={styles.stepNumber}>

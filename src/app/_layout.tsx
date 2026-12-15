@@ -22,7 +22,7 @@ export default function RootLayout() {
                             name="fridgeRecipes"
                             options={{
                                 headerShown: true,
-                                title: "Recettes du frigo",
+                                title: "Fridge Recipes",
                                 headerStyle: { backgroundColor: "#4F8A5B" },
                                 headerTintColor: "#fff",
                                 headerTitleStyle: { fontWeight: "700", fontSize: 18 },
@@ -34,7 +34,7 @@ export default function RootLayout() {
                             name="recipe/[id]"
                             options={{
                                 headerShown: true,
-                                title: "Recette",
+                                title: "Recipe",
                                 headerStyle: { backgroundColor: "#4F8A5B" },
                                 headerTintColor: "#fff",
                                 headerTitleStyle: { fontWeight: "700", fontSize: 18 },
