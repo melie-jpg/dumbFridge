@@ -1,100 +1,101 @@
-# Choisir et tester l'API (adresses liste et détail)
+# Choisir et tester l'API de recettes
 
 **Projet :** Dumbfridge — « dumb fridge smart dinner »
+
 **API choisie :** TheMealDB
-**Responsable Choix API :** Thomas Martinez
+**Responsable du choix :** Thomas Martinez
 
 ---
 
 ## 1. Pourquoi TheMealDB
 
-- API gratuite de recherche et de consultation de recettes de cuisine
-- Réponses au format JSON (noms, ingrédients, quantités, instructions, images)
-- Clé de test publique : `1` (aucune inscription nécessaire)
-- Simple à appeler depuis React Native avec `fetch`
+- API de recettes avec des endpoints de recherche, de filtrage et de détail.
+- Réponses JSON comprenant les noms, ingrédients, mesures, instructions et images.
+- La clé publique `1` est utilisée par le projet.
+- L'API est appelée avec `fetch` depuis l'application.
 
-## 2. Adresse « liste » (recherche par nom)
+## 2. Adresses utilisées
 
-```
+Les appels sont centralisés dans [`src/services/recipeApi.ts`](./src/services/recipeApi.ts).
+
+| Besoin dans l'application | Endpoint | Données renvoyées |
+|---|---|---|
+| Charger les catégories | `categories.php` | Catégories |
+| Lister les recettes d'une catégorie | `filter.php?c=<category>` | Résumés de recettes |
+| Chercher les recettes correspondant à un ingrédient | `filter.php?i=<ingredient>` | Résumés de recettes |
+| Afficher le détail d'une recette | `lookup.php?i=<idMeal>` | Détail complet, dans `meals[0]` |
+
+L'écran « Recettes du frigo » appelle le filtre par ingrédient une fois par ingrédient présent. L'application regroupe ensuite les résultats par `idMeal` et les trie selon le nombre d'ingrédients correspondants. Il s'agit d'une combinaison côté application, pas d'une recherche multi-ingrédients effectuée en un seul appel à TheMealDB.
+
+L'endpoint de recherche par nom est également disponible :
+
+```text
 https://www.themealdb.com/api/json/v1/1/search.php?s=chicken
 ```
 
-- Paramètre `s` : mot-clé recherché dans le nom de la recette
-- Renvoie `{ "meals": [ ... ] }` : un tableau de recettes **complètes**
-- Testée : 25 recettes renvoyées pour `chicken`
-- Si aucun résultat : `{ "meals": null }` (à gérer dans l'écran liste)
+Il n'est pas utilisé par les appels actuels de l'application.
 
-Champs utiles pour l'écran « Liste des recettes » :
+## 3. Forme des réponses
 
-| Champ | Contenu |
-|---|---|
-| `idMeal` | identifiant de la recette (sert pour l'adresse détail) |
-| `strMeal` | nom de la recette |
-| `strMealThumb` | URL de l'image |
-| `strCategory` | catégorie (Chicken, Beef…) |
-| `strArea` | origine (France, Japan…) |
-
-## 3. Adresse « détail » (recherche par identifiant)
-
-```
-https://www.themealdb.com/api/json/v1/1/lookup.php?i=52772
-```
-
-- Paramètre `i` : `idMeal` obtenu dans la liste (ici `52772`, exemple de la documentation)
-- Renvoie `{ "meals": [ { ... } ] }` : un tableau d'**un seul** élément, donc `data.meals[0]`
-
-Champs utiles pour l'écran « Détail d'une recette » :
+Les endpoints de liste et de filtre renvoient des résumés comprenant notamment :
 
 | Champ | Contenu |
 |---|---|
-| `strMeal` | nom |
-| `strMealThumb` | image |
-| `strInstructions` | préparation (texte avec retours à la ligne `\r\n`) |
-| `strIngredient1` … `strIngredient20` | ingrédients (chaîne vide si non utilisé) |
-| `strMeasure1` … `strMeasure20` | quantités associées |
-| `strYoutube` | lien vidéo (peut être vide) |
+| `idMeal` | Identifiant de recette, utilisé par `lookup.php` |
+| `strMeal` | Nom de la recette |
+| `strMealThumb` | URL de la miniature |
 
-## 4. Exemple de code
+Le détail d'une recette renvoie généralement un tableau `meals` contenant un élément. Il comprend notamment `strInstructions`, `strMealThumb`, `strIngredient1` à `strIngredient20` et `strMeasure1` à `strMeasure20`. Les ingrédients et les mesures sont des chaînes libres ; une mesure ou un ingrédient peut être vide. `meals` peut aussi valoir `null` lorsqu'aucun résultat n'est trouvé.
 
-```js
-const BASE = 'https://www.themealdb.com/api/json/v1/1';
+## 4. Traitement dans l'application
 
-// Liste : recherche par nom
-export async function searchMeals(query) {
-  const res = await fetch(`${BASE}/search.php?s=${encodeURIComponent(query)}`);
-  const data = await res.json();
-  return data.meals ?? [];
-}
+Le service [`src/services/recipeApi.ts`](./src/services/recipeApi.ts) :
 
-// Détail : recette par identifiant
-export async function getMealById(id) {
-  const res = await fetch(`${BASE}/lookup.php?i=${id}`);
-  const data = await res.json();
-  return data.meals ? data.meals[0] : null;
-}
+- vérifie le statut HTTP avant de lire le JSON ;
+- retourne une liste vide pour une réponse de liste sans résultats ;
+- retourne `null` si l'identifiant ne correspond à aucune recette ;
+- extrait les paires non vides `strIngredientN` / `strMeasureN` ;
+- découpe les instructions en lignes lisibles ;
+- propage les erreurs réseau, HTTP et JSON afin qu'elles puissent être traitées par l'écran.
 
-// Ingrédients + quantités sous forme de tableau propre
-export function getIngredients(meal) {
-  const items = [];
-  for (let i = 1; i <= 20; i++) {
-    const name = meal[`strIngredient${i}`]?.trim();
-    const measure = meal[`strMeasure${i}`]?.trim();
-    if (name) items.push({ name, measure });
-  }
-  return items;
-}
+Les noms et mesures fournis par l'API sont principalement en anglais et ne suivent pas un format d'unité uniforme. La liste de courses analyse ces chaînes séparément lors de l'ajout des ingrédients.
+
+## 5. Limites
+
+- L'API ne fournit pas de prix ; l'application utilise ses propres estimations.
+- Le filtre `filter.php?i=` prend un seul ingrédient par requête. Le regroupement des résultats de plusieurs ingrédients est fait côté application.
+- Les catégories ne constituent pas un filtre nutritionnel détaillé (par exemple, régime ou allergènes).
+- Les résultats et les données de recettes dépendent du contenu maintenu par TheMealDB.
+
+## 6. Tests et vérifications
+
+### Tests automatisés locaux
+
+La suite Jest du service est conservée dans [`src/services/recipeApi.test.ts`](./src/services/recipeApi.test.ts). Elle simule `fetch`, afin de vérifier les comportements sans dépendre de la disponibilité de TheMealDB.
+
+| Fonction ou comportement | Cas couverts |
+|---|---|
+| Catégories, catégories de recettes, filtre par ingrédient | URL appelée, paramètres encodés, réponse vide |
+| Détail | ID encodé, détail retourné et recette absente |
+| Recettes du frigo | Liste d'ingrédients vide, suppression des doublons, réponses sans résultat, regroupement par `idMeal` et tri |
+| Extraction des ingrédients | Champs `strIngredient1` à `strIngredient20`, espaces superflus, ingrédient vide et mesure absente |
+| Instructions | Retours à la ligne Windows/Unix, numéros, puces et lignes sans texte |
+| Erreurs | HTTP non réussi, erreur réseau et JSON invalide |
+
+Commande pour exécuter les tests Jest et la vérification TypeScript :
+
+```text
+npm test
 ```
 
-## 5. Limites à connaître pour le projet
+### Appels directs à TheMealDB
 
-- **Pas de prix** : le calcul du budget devra reposer sur nos propres estimations.
-- **Ingrédients et quantités en anglais**, avec des unités variées (`cup`, `tbsp`, `1 large`, `To taste`…) traduire sur l'UI ou faire l'application en anglais.
-- **Pas de recherche par plusieurs ingrédients** avec la clé gratuite. L'adresse `filter.php?i=chicken` (filtre sur un seul ingrédient, renvoie seulement `idMeal`, `strMeal`, `strMealThumb`) est une piste pour « idées de recettes à partir du frigo » : **à tester**.
-- **Pas de filtre** « régime alimentaire » direct (seulement par catégorie, par ex. `Vegetarian`, `Vegan`).
-- **Filtre multi-ingrédients** : réservé aux supporters (V2), non utilisable avec la clé gratuite
+Les trois appels ci-dessous ont été exécutés depuis l'environnement local. Ils ont répondu avec HTTP `200` et des données de la forme attendue :
 
-## 6. Statut des tests
+| URL testée | Vérification de la réponse |
+|---|---|
+| `search.php?s=chicken` | `meals` est un tableau non vide contenant les champs de résumé |
+| `lookup.php?i=52772` | `meals` contient un détail avec `strInstructions` |
+| `filter.php?i=chicken_breast` | `meals` est un tableau non vide contenant les champs de résumé |
 
-[x] Adresse liste search.php?s=chicken : testée, JSON valide
-[x] Adresse détail lookup.php?i=52772 : présente dans la documentation officielle (themealdb.com/api.php et guide API), renvoie { "meals": [ { ... } ] } ; appel direct non réalisé, à confirmer dans le navigateur
-[x] filter.php?i=chicken_breast : présente dans la documentation officielle avec un exemple de réponse (liste de strMeal, strMealThumb, idMeal)
+Ces appels directs ne font pas partie de `npm test`. Les quantités de résultats peuvent varier avec le contenu de l'API.
