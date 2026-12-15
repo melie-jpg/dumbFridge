@@ -16,7 +16,9 @@ Le magasin est indiqué à l'écran, et la partie courses est affichée en angla
 
 Pour planifier un repas, ouvre sa fiche, choisis une date parmi les sept prochains jours (aujourd'hui compris), puis appuie sur **Plan meal**. La recette et ses ingrédients sont enregistrés sur l'appareil. Les ingrédients absents du frigo sont ajoutés à la liste et regroupés avec ceux des autres recettes.
 
-Les unités de poids et de volume reconnues sont converties en métrique et les quantités compatibles sont additionnées : par exemple, `1 lb` s'affiche `454 g`, et `1 cup` vaut `250 ml`. Les poids sont convertis en grammes ou kilogrammes, les volumes en millilitres ou litres. On ne mélange jamais poids et volume. Les mesures impossibles à convertir sans supposition, comme `1 onion`, `1 can` ou `to taste`, restent telles quelles. Pour faciliter la lecture, les nombres sont arrondis à l'entier le plus proche, sauf lorsqu'ils correspondent exactement à un demi, affiché avec une virgule (par exemple `1,5 kg`).
+À l'ajout, les mesures TheMealDB sont analysées : fractions, décimales avec virgule, plages, unités et indications de préparation sont distinguées. Les ingrédients connus sont regroupés par alias (par exemple `cilantro` et `coriander leaves`). Les mesures exprimées dans la même unité de cuillère s'additionnent (par exemple `2 tsp` + `1 tsp` = `3 tsp`). Si un même ingrédient est mesuré dans plusieurs unités de volume, les quantités sont harmonisées en `ml`, y compris quand les recettes sont ajoutées séparément. Les poids et volumes ne sont additionnés qu'après conversion dans la même dimension. Une table fournit les catégories, densités et équivalences nécessaires pour quelques ingrédients courants : `1 cup` de lait vaut `240 ml`, `1 cup` de farine environ `125 g`, de riz `185 g` et de parmesan râpé `100 g`.
+
+Si une conversion entre dimensions n'est pas documentée, l'application ne devine pas : la quantité reste sur une ligne distincte ou la mesure d'origine est affichée dans les notes. Les mesures culinaires comme `1 tsp`, `1 tbsp` ou `pinch` restent lisibles telles quelles, sans avertissement « not converted ». Les indications comme `to taste`, `chopped` ou `sliced` sont conservées comme notes et ne sont jamais additionnées. Les quantités sont affichées sans décimales inutiles, avec les demi-unités conservées (par exemple `7,5 ml`). Il n'y a pas de `+` dans les quantités affichées.
 
 Quand un ingrédient de la liste est présent dans le frigo, il n'apparaît plus dans **Shopping** et n'est plus compté dans le total ni dans le calcul de la date. Il réapparaît s'il est retiré du frigo. La vérification se fait par nom : l'application ne compare pas la quantité en stock à celle demandée par la recette.
 
@@ -32,9 +34,12 @@ Le planning et la liste sont sauvegardés ensemble sur l'appareil avec AsyncStor
 
 - `src/app/(tabs)/shopping.tsx` — écran de la liste, du planning et de la date conseillée.
 - `src/context/ShoppingContext.tsx` — gestion et sauvegarde des articles et des repas planifiés.
-- `src/services/shoppingService.ts` — comparaison avec le frigo, conversion métrique, regroupement des ingrédients et estimations Carrefour.
+- `src/services/shoppingService.ts` — comparaison avec le frigo et estimations Carrefour.
+- `src/services/shoppingMeasureService.ts` — analyse des mesures, normalisation des ingrédients et agrégation des quantités.
+- `src/services/shoppingIngredientRules.ts` — alias, catégories et densités des ingrédients.
 - `src/types/Shopping.ts` — types des articles et des repas planifiés.
 - `src/utils/shoppingDate.ts` — calcul pur de la date et gestion des dates locales.
+- `src/services/shoppingMeasureService.test.ts` — tests Jest des conversions, alias et regroupements.
 
 ## Fichiers existants adaptés
 

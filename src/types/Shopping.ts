@@ -2,9 +2,26 @@ import { MealIngredient } from "./Recipe";
 
 export type ShoppingStore = "Carrefour";
 
-export type ShoppingItem = {
+export type ShoppingMeasureUnit =
+    | "g"
+    | "ml"
+    | "piece"
+    | "cup"
+    | "tbsp"
+    | "tsp";
+
+export type ShoppingLine = {
+    id: string;
     name: string;
-    measure: string;
+    quantity: number | null;
+    unit: ShoppingMeasureUnit | null;
+    unitLabel?: string;
+    unconvertedKey?: string;
+    displayQty: string;
+    notes: string[];
+};
+
+export type ShoppingItem = ShoppingLine & {
     estimatedPrice: number;
     purchased: boolean;
     sourceRecipeIds?: string[];

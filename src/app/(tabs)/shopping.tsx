@@ -4,7 +4,6 @@ import { computeSuggestedShoppingDate, formatLocalDate, parseLocalDate } from "@
 import {
     calculateMissingShoppingItems,
     canonicalIngredientName,
-    formatMetricMeasure,
 } from "@/services/shoppingService";
 import { useFridge } from "@/context/FridgeContext";
 import { useEffect, useMemo, useState } from "react";
@@ -77,6 +76,27 @@ export default function ShoppingScreen() {
             ),
         [fridgeIngredientNames, plan.items]
     );
+    const { remainingTotal, remainingCount } = useMemo(() => {
+        const remainingItems = shoppingItems.filter((item) => !item.purchased);
+        const pricesByIngredient = new Map<string, number>();
+        const remainingIngredients = new Set<string>();
+
+        for (const item of remainingItems) {
+            const ingredientName = canonicalIngredientName(item.name);
+            remainingIngredients.add(ingredientName);
+            if (!pricesByIngredient.has(ingredientName)) {
+                pricesByIngredient.set(ingredientName, item.estimatedPrice);
+            }
+        }
+
+        return {
+            remainingTotal: Array.from(pricesByIngredient.values()).reduce(
+                (sum, price) => sum + price,
+                0
+            ),
+            remainingCount: remainingIngredients.size,
+        };
+    }, [shoppingItems]);
     const plannedMealsForSuggestion = useMemo(
         () =>
             plannedMeals.map((meal) => ({
@@ -100,11 +120,6 @@ export default function ShoppingScreen() {
         [shoppingItems, plannedMealsForSuggestion, preferences.shoppingIntervalDays]
     );
     const suggestedDate = suggestion.date ? formatLocalDate(suggestion.date) : null;
-
-    const remainingTotal = shoppingItems
-        .filter((item) => !item.purchased)
-        .reduce((sum, item) => sum + item.estimatedPrice, 0);
-    const remainingCount = shoppingItems.filter((item) => !item.purchased).length;
 
     useEffect(() => {
         if (loading || preferencesLoading || plan.shoppingDateManuallySelected) return;
@@ -132,7 +147,7 @@ export default function ShoppingScreen() {
         <SafeAreaView style={styles.container}>
             <FlatList
                 data={shoppingItems}
-                keyExtractor={(item) => item.name}
+                keyExtractor={(item) => item.id}
                 contentContainerStyle={styles.content}
                 ListHeaderComponent={
                     <View>
@@ -278,7 +293,7 @@ export default function ShoppingScreen() {
                     <View style={[styles.itemCard, item.purchased && styles.itemCardPurchased]}>
                         <Pressable
                             style={[styles.checkBox, item.purchased && styles.checkBoxSelected]}
-                            onPress={() => togglePurchased(item.name)}
+                            onPress={() => togglePurchased(item.id)}
                         >
                             {item.purchased && <Text style={styles.checkMark}>✓</Text>}
                         </Pressable>
@@ -289,9 +304,12 @@ export default function ShoppingScreen() {
                             >
                                 {item.name}
                             </Text>
-                            {item.measure ? (
-                                <Text style={styles.itemMeasure}>
-                                    {formatMetricMeasure(item.measure)}
+                            {item.displayQty ? (
+                                <Text style={styles.itemMeasure}>{item.displayQty}</Text>
+                            ) : null}
+                            {item.notes.length > 0 ? (
+                                <Text style={styles.itemNotes}>
+                                    {item.notes.join(", ")}
                                 </Text>
                             ) : null}
                         </View>
@@ -299,7 +317,7 @@ export default function ShoppingScreen() {
                         <Text style={styles.itemPrice}>{item.estimatedPrice.toFixed(2)} €</Text>
                         <Pressable
                             style={styles.removeButton}
-                            onPress={() => removeItem(item.name)}
+                            onPress={() => removeItem(item.id)}
                         >
                             <Text style={styles.removeText}>×</Text>
                         </Pressable>
@@ -354,6 +372,7 @@ const styles = StyleSheet.create({
     itemName: { fontSize: 16, fontWeight: "700", color: "#222222" },
     itemNamePurchased: { textDecorationLine: "line-through" },
     itemMeasure: { color: "#777777", marginTop: 2 },
+    itemNotes: { color: "#8A8A8A", fontSize: 12, marginTop: 2, fontStyle: "italic" },
     itemPrice: { color: "#31845B", fontWeight: "800", marginHorizontal: 8 },
     removeButton: { width: 28, height: 28, alignItems: "center", justifyContent: "center" },
     removeText: { fontSize: 24, color: "#9CA3AF" },

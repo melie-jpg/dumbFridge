@@ -1,6 +1,10 @@
-import { Food } from "@/types/Food";
-import { MealIngredient } from "@/types/Recipe";
-import { ShoppingItem } from "@/types/Shopping";
+import type { Food } from "@/types/Food";
+import type { MealIngredient } from "@/types/Recipe";
+import type { ShoppingItem } from "@/types/Shopping";
+import {
+    aggregateShoppingList,
+    normalizeIngredientName,
+} from "@/services/shoppingMeasureService";
 
 export const SHOPPING_STORE = "Carrefour";
 
@@ -42,7 +46,7 @@ const normalizeName = (name: string) =>
         .normalize("NFD")
         .replace(/[\u0300-\u036f]/g, "");
 
-// Une cup est convertie avec l'équivalence métrique choisie : 250 ml.
+// TheMealDB measurements use the standard US cup: 240 ml.
 const METRIC_UNIT_CONVERSIONS: Record<
     string,
     { unit: "g" | "ml"; factor: number }
@@ -81,8 +85,8 @@ const METRIC_UNIT_CONVERSIONS: Record<
     tbsp: { unit: "ml", factor: 15 },
     tablespoon: { unit: "ml", factor: 15 },
     tablespoons: { unit: "ml", factor: 15 },
-    cup: { unit: "ml", factor: 250 },
-    cups: { unit: "ml", factor: 250 },
+    cup: { unit: "ml", factor: 240 },
+    cups: { unit: "ml", factor: 240 },
     "fl oz": { unit: "ml", factor: 29.5735295625 },
     "fluid ounce": { unit: "ml", factor: 29.5735295625 },
     "fluid ounces": { unit: "ml", factor: 29.5735295625 },
@@ -216,89 +220,23 @@ export function formatMetricMeasure(value: string): string {
         .join(" + ");
 }
 
-export function mergeShoppingMeasures(first: string, second: string): string {
-    if (!first.trim()) return formatMetricMeasure(second);
-    if (!second.trim()) return formatMetricMeasure(first);
-
-    const groupedQuantities = new Map<string, number>();
-    const otherMeasures = new Map<string, string>();
-
-    for (const component of [...first.split(" + "), ...second.split(" + ")]) {
-        const measure = component.trim();
-        if (!measure) continue;
-
-        const parsed = parseQuantity(measure);
-        if (parsed) {
-            groupedQuantities.set(
-                parsed.unit,
-                (groupedQuantities.get(parsed.unit) ?? 0) + parsed.amount
-            );
-        } else {
-            const key = normalizeName(measure);
-            if (!otherMeasures.has(key)) otherMeasures.set(key, measure);
-        }
-    }
-
-    return [
-        ...Array.from(groupedQuantities, ([unit, amount]) => formatQuantity(amount, unit)),
-        ...otherMeasures.values(),
-    ].join(" + ");
-}
-
 // Certaines recettes TheMealDB utilisent une forme précise tandis que la liste
 // des ingrédients du frigo utilise une forme plus générale.
 export function canonicalIngredientName(name: string): string {
-    const normalizedName = normalizeName(name)
-        .replace(/\b(fresh|frozen|minced|ground|sliced|chopped|diced|crushed)\b/g, " ")
-        .replace(/\b(boneless|skinless|breasts?|thighs?|fillets?)\b/g, " ")
-        .replace(/\s+/g, " ")
-        .trim();
-
-    const aliases: Record<string, string> = {
-        chicken: "chicken",
-        beef: "beef",
-        pork: "pork",
-        garlic: "garlic",
-        ginger: "ginger",
-        rice: "rice",
-        onion: "onion",
-        tomato: "tomato",
-        tomatoes: "tomato",
-        potato: "potato",
-        potatoes: "potato",
-        carrot: "carrot",
-        carrots: "carrot",
-        pepper: "pepper",
-        peppers: "pepper",
-        egg: "egg",
-        eggs: "egg",
-    };
-
-    if (aliases[normalizedName]) return aliases[normalizedName];
-    if (aliases[normalizedName.replace(/s$/, "")]) {
-        return aliases[normalizedName.replace(/s$/, "")];
-    }
-
-    const canonicalWords = normalizedName.split(" ");
-    for (const [word, canonical] of Object.entries(aliases)) {
-        if (canonicalWords.includes(word) || canonicalWords.includes(word.replace(/s$/, ""))) {
-            return canonical;
-        }
-    }
-
-    return normalizedName;
+    return normalizeIngredientName(name);
 }
 
 export function estimateCarrefourPrice(name: string): number {
-    const normalizedName = normalizeName(name);
+    const normalizedName = canonicalIngredientName(name);
     const exactPrice = Object.entries(CARREFOUR_ESTIMATED_PRICES).find(
-        ([ingredient]) => normalizeName(ingredient) === normalizedName
+        ([ingredient]) => canonicalIngredientName(ingredient) === normalizedName
     );
 
     if (exactPrice) return exactPrice[1];
 
     const partialPrice = Object.entries(CARREFOUR_ESTIMATED_PRICES).find(
-        ([ingredient]) => normalizedName.includes(normalizeName(ingredient))
+        ([ingredient]) =>
+            normalizedName.includes(canonicalIngredientName(ingredient))
     );
 
     return partialPrice?.[1] ?? 2.50;
@@ -311,28 +249,15 @@ export function calculateMissingShoppingItems(
     const fridgeNames = new Set(
         fridgeFoods.map((food) => canonicalIngredientName(food.ingredient.strIngredient))
     );
-    const items = new Map<string, ShoppingItem>();
+    const shoppingLines = aggregateShoppingList(
+        recipeIngredients.filter(
+            (ingredient) => !fridgeNames.has(canonicalIngredientName(ingredient.name))
+        )
+    );
 
-    for (const ingredient of recipeIngredients) {
-        const canonicalName = canonicalIngredientName(ingredient.name);
-        if (fridgeNames.has(canonicalName)) continue;
-
-        const existing = items.get(canonicalName);
-        if (existing) {
-            items.set(canonicalName, {
-                ...existing,
-                measure: mergeShoppingMeasures(existing.measure, ingredient.measure),
-            });
-            continue;
-        }
-
-        items.set(canonicalName, {
-            name: ingredient.name,
-            measure: formatMetricMeasure(ingredient.measure),
-            estimatedPrice: estimateCarrefourPrice(ingredient.name),
-            purchased: false,
-        });
-    }
-
-    return Array.from(items.values()).sort((a, b) => a.name.localeCompare(b.name));
+    return shoppingLines.map((line) => ({
+        ...line,
+        estimatedPrice: estimateCarrefourPrice(line.name),
+        purchased: false,
+    }));
 }
